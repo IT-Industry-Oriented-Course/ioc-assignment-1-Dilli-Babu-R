@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clinical Agent Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <div class="min-h-screen">
+      <header class="border-b bg-white">
+        <div class="mx-auto max-w-6xl px-4 py-6">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">Clinical Agent Demo UI</h1>
+              <p class="mt-1 text-sm text-slate-600">Operational workflow runner (no medical advice). JSON + audit trace viewer.</p>
+            </div>
+            <div class="text-right">
+              <div id="health" class="text-xs text-slate-500">Checking server…</div>
+              <div class="mt-1 text-xs text-slate-500">Backend must be running (default: 127.0.0.1:8001)</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-6xl px-4 py-8">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <section class="lg:col-span-2">
+            <div class="rounded-2xl border bg-white p-5">
+              <div class="flex items-center justify-between gap-4">
+                <h2 class="text-lg font-semibold">Use-cases</h2>
+                <button id="clear" class="rounded-lg border px-3 py-2 text-sm hover:bg-slate-50">Clear</button>
+              </div>
+              <p class="mt-1 text-sm text-slate-600">Click a card to populate the request. Then adjust role/mode and run.</p>
+
+              <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button class="usecase rounded-xl border p-4 text-left hover:bg-slate-50" data-request="Schedule a cardiology follow-up for patient Ravi Kumar next week and check insurance eligibility">
+                  <div class="text-sm font-semibold">Schedule + Insurance</div>
+                  <div class="mt-1 text-xs text-slate-600">Cardiology next week • eligibility check • booking</div>
+                </button>
+
+                <button class="usecase rounded-xl border p-4 text-left hover:bg-slate-50" data-request="Schedule a neurology follow-up for patient Asha Patel tomorrow and check insurance eligibility">
+                  <div class="text-sm font-semibold">Schedule Neurology</div>
+                  <div class="mt-1 text-xs text-slate-600">Tomorrow window • eligibility check • booking</div>
+                </button>
+
+                <button class="usecase rounded-xl border p-4 text-left hover:bg-slate-50" data-request="Find available cardiology slots next week for patient Ravi Kumar">
+                  <div class="text-sm font-semibold">Slots Discovery</div>
+                  <div class="mt-1 text-xs text-slate-600">Slots search + policy gating • (may refuse)</div>
+                </button>
+
+                <button class="usecase rounded-xl border p-4 text-left hover:bg-slate-50" data-request="Schedule a cardiology follow-up next week">
+                  <div class="text-sm font-semibold">Refusal Demo</div>
+                  <div class="mt-1 text-xs text-slate-600">Missing patient name → safe refusal</div>
+                </button>
+              </div>
+
+              <div class="mt-6">
+                <label class="block text-sm font-medium">Request</label>
+                <textarea id="request" rows="4" class="mt-2 w-full resize-y rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-200" placeholder='Example: "Schedule a cardiology follow-up for patient Ravi Kumar next week and check insurance eligibility"'></textarea>
+              </div>
+
+              <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label class="block text-sm font-medium">Role</label>
+                  <select id="role" class="mt-2 w-full rounded-xl border px-3 py-2 text-sm">
+                    <option value="clinician" selected>clinician</option>
+                    <option value="admin">admin</option>
+                    <option value="front_desk">front_desk</option>
+                  </select>
+                  <div class="mt-1 text-xs text-slate-500">RBAC applies to tools.</div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium">Execution mode</label>
+                  <select id="mode" class="mt-2 w-full rounded-xl border px-3 py-2 text-sm">
+                    <option value="dry-run" selected>dry-run</option>
+                    <option value="shadow">shadow</option>
+                    <option value="commit">commit</option>
+                  </select>
+                  <div class="mt-1 text-xs text-slate-500">Commit writes bookings.</div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium">Tool gateway</label>
+                  <div class="mt-2 flex items-center gap-2 rounded-xl border px-3 py-2">
+                    <input id="use_mcp" type="checkbox" class="h-4 w-4" />
+                    <label for="use_mcp" class="text-sm">Use MCP</label>
+                  </div>
+                  <div class="mt-1 text-xs text-slate-500">Agent → MCP → backend.</div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label class="block text-sm font-medium">Planning</label>
+                  <select id="planning" class="mt-2 w-full rounded-xl border px-3 py-2 text-sm">
+                    <option value="auto" selected>auto (HF if configured, else deterministic)</option>
+                    <option value="deterministic">deterministic only</option>
+                    <option value="hf">HF only</option>
+                  </select>
+                  <div class="mt-1 text-xs text-slate-500">HF uses your `HF_API_TOKEN` + `HF_MODEL_ID` from `.env`.</div>
+                </div>
+              </div>
+
+              <div class="mt-5 flex flex-wrap items-center gap-3">
+                <button id="run" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Run workflow</button>
+                <div id="status" class="text-sm text-slate-600"></div>
+              </div>
+            </div>
+          </section>
+
+          <aside class="lg:col-span-1">
+            <div class="rounded-2xl border bg-white p-5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-semibold">Result</h2>
+                <button id="loadAudit" class="rounded-lg border px-3 py-2 text-sm hover:bg-slate-50" disabled>Load audit trace</button>
+              </div>
+
+              <div class="mt-3">
+                <div class="text-xs font-medium text-slate-500">Trace</div>
+                <div id="trace" class="mt-1 font-mono text-xs text-slate-700">—</div>
+              </div>
+
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">Output (JSON)</div>
+                <pre id="output" class="mt-2 max-h-80 overflow-auto rounded-xl bg-slate-950 p-3 text-xs text-slate-100">{\n  "status": "idle"\n}</pre>
+              </div>
+
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">Audit events</div>
+                <div id="audit" class="mt-2 max-h-64 space-y-2 overflow-auto rounded-xl border bg-slate-50 p-3 text-xs text-slate-800">
+                  <div class="text-slate-500">No trace loaded.</div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      function setJson(pre, obj) {
+        pre.textContent = JSON.stringify(obj, null, 2);
+      }
+
+      async function checkHealth() {
+        try {
+          const r = await fetch('/health');
+          if (!r.ok) throw new Error('bad');
+          $('health').textContent = 'UI server: ok';
+        } catch {
+          $('health').textContent = 'UI server: unavailable';
+        }
+      }
+
+      function renderAudit(events) {
+        const root = $('audit');
+        root.innerHTML = '';
+        if (!events || events.length === 0) {
+          const div = document.createElement('div');
+          div.className = 'text-slate-500';
+          div.textContent = 'No events found for trace.';
+          root.appendChild(div);
+          return;
+        }
+
+        for (const e of events) {
+          const card = document.createElement('div');
+          card.className = 'rounded-lg border bg-white p-2';
+
+          const title = document.createElement('div');
+          title.className = 'flex items-center justify-between gap-2';
+
+          const left = document.createElement('div');
+          left.className = 'font-semibold';
+          left.textContent = e.event_type || 'event';
+
+          const right = document.createElement('div');
+          right.className = 'text-slate-500';
+          right.textContent = e.tool_name ? String(e.tool_name) : '';
+
+          title.appendChild(left);
+          title.appendChild(right);
+
+          const meta = document.createElement('div');
+          meta.className = 'mt-1 text-slate-600';
+          const ts = e.timestamp ? String(e.timestamp) : '';
+          const role = e.actor_role ? String(e.actor_role) : '';
+          meta.textContent = [ts, role].filter(Boolean).join(' • ');
+
+          const details = document.createElement('pre');
+          details.className = 'mt-2 overflow-auto rounded bg-slate-50 p-2 text-[11px] text-slate-800';
+          details.textContent = JSON.stringify(
+            {
+              decision: e.decision ?? null,
+              arguments: e.arguments ?? null,
+              result: e.result ?? null,
+              error: e.error ?? null,
+            },
+            null,
+            2
+          );
+
+          card.appendChild(title);
+          card.appendChild(meta);
+          card.appendChild(details);
+          root.appendChild(card);
+        }
+      }
+
+      async function runWorkflow() {
+        const request = $('request').value.trim();
+        if (!request) {
+          $('status').textContent = 'Please enter a request.';
+          return;
+        }
+
+        $('status').textContent = 'Running…';
+        $('run').disabled = true;
+        $('loadAudit').disabled = true;
+        $('trace').textContent = '—';
+        renderAudit([]);
+
+        try {
+          const body = {
+            request,
+            role: $('role').value,
+            execution_mode: $('mode').value,
+            use_mcp: $('use_mcp').checked,
+            planning_mode: $('planning').value,
+          };
+
+          const r = await fetch('/api/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+
+          const data = await r.json().catch(() => ({ status: 'error', error: { message: 'Invalid JSON response' } }));
+          setJson($('output'), data);
+
+          const traceId = data.trace_id || '—';
+          $('trace').textContent = traceId;
+          $('loadAudit').disabled = !data.trace_id;
+
+          $('status').textContent = r.ok ? 'Done.' : 'Request failed.';
+        } catch (e) {
+          $('status').textContent = 'Failed to call server.';
+          setJson($('output'), { status: 'error', error: { message: String(e) } });
+        } finally {
+          $('run').disabled = false;
+        }
+      }
+
+      async function loadAudit() {
+        const traceId = $('trace').textContent;
+        if (!traceId || traceId === '—') return;
+        $('status').textContent = 'Loading audit…';
+
+        try {
+          const r = await fetch(`/api/audit/${encodeURIComponent(traceId)}`);
+          const data = await r.json();
+          renderAudit(data.events || []);
+          $('status').textContent = 'Audit loaded.';
+        } catch {
+          $('status').textContent = 'Failed to load audit.';
+        }
+      }
+
+      document.querySelectorAll('.usecase').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          $('request').value = btn.getAttribute('data-request') || '';
+        });
+      });
+
+      $('run').addEventListener('click', runWorkflow);
+      $('loadAudit').addEventListener('click', loadAudit);
+      $('clear').addEventListener('click', () => {
+        $('request').value = '';
+        $('status').textContent = '';
+        $('trace').textContent = '—';
+        $('loadAudit').disabled = true;
+        setJson($('output'), { status: 'idle' });
+        $('audit').innerHTML = '<div class="text-slate-500">No trace loaded.</div>';
+      });
+
+      checkHealth();
+    </script>
+  </body>
+</html>

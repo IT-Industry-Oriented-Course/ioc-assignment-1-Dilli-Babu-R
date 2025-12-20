@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Packaging/build
+build/
+dist/
+*.egg-info/
+
+# Test/coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Linters/typecheckers
+.ruff_cache/
+.mypy_cache/
+.pyright/
+
+# Environment/config
+.env
+.env.*
+!.env.example
+
+# Runtime outputs
+audit/*.jsonl
+*.log
+
+# OS/editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
